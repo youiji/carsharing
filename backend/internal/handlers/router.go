@@ -22,6 +22,7 @@ type Deps struct {
 	Rentals     *services.RentalService
 	Maintenance *services.MaintenanceService
 	UsersAdmin  *services.UserService
+	Stats       *services.StatsService
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -36,6 +37,7 @@ func NewRouter(d Deps) http.Handler {
 	maintenance := &MaintenanceHandler{svc: d.Maintenance}
 	users := &UserHandler{svc: d.UsersAdmin}
 	adminOnly := middleware.RequireRole(models.RoleAdmin)
+	stats := &StatsHandler{svc: d.Stats}
 
 	mux.HandleFunc("GET /api/health", healthHandler(d.DB))
 	mux.HandleFunc("POST /api/auth/register", auth.Register)
@@ -67,6 +69,7 @@ func NewRouter(d Deps) http.Handler {
 	mux.Handle("PATCH /api/users/{id}/role", authed(adminOnly(http.HandlerFunc(users.ChangeRole))))
 	mux.Handle("PATCH /api/users/{id}", authed(adminOnly(http.HandlerFunc(users.Update))))
 	mux.Handle("DELETE /api/users/{id}", authed(adminOnly(http.HandlerFunc(users.Delete))))
+	mux.Handle("GET /api/stats", authed(staffOnly(http.HandlerFunc(stats.Get))))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		if allowed := allowedMethods(mux, r); len(allowed) > 0 {

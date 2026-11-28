@@ -39,6 +39,7 @@ func newAPI(pool *pgxpool.Pool, tokens *util.TokenManager) http.Handler {
 		Rentals:     services.NewRentalService(repository.NewRentalRepository(pool)),
 		Maintenance: services.NewMaintenanceService(repository.NewMaintenanceRepository(pool)),
 		UsersAdmin:  services.NewUserService(users),
+		Stats:       services.NewStatsService(repository.NewStatsRepository(pool)),
 	})
 }
 
