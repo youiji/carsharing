@@ -25,10 +25,23 @@ services:
     entrypoint: ["migrate", "-path", "/migrations", "-database", "postgres://carsharing@db:5432/carsharing?sslmode=disable"]
     command: ["up"]
 
+  seed-demo-data:
+    image: postgres:16-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TARGET_DATABASE_URL: postgres://carsharing@db:5432/carsharing?sslmode=disable
+    volumes:
+      - ./db/seed.sql:/seed.sql:ro
+      - ./db/seed-demo-data.sh:/seed-demo-data.sh:ro
+    entrypoint: ["sh", "/seed-demo-data.sh"]
+
   app:
     build: .
     depends_on:
-      migrate:
+      seed-demo-data:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://carsharing@db:5432/carsharing?sslmode=disable
