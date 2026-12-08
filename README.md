@@ -2,10 +2,18 @@
 
 ## Запуск через Docker Compose
 
-Из корня проекта создайте локальный файл `backend/.env` для Compose. Следующая команда для macOS и Linux создаёт случайные значения и завершится ошибкой, если файл уже существует. Если `backend/.env` уже есть, не перезаписывайте его: проверьте, что в нём заданы обе переменные `POSTGRES_PASSWORD` и `JWT_SECRET`.
+Из корня проекта создайте локальный файл `backend/.env` для Compose и укажите свои значения:
+
+```dotenv
+POSTGRES_PASSWORD=<пароль базы данных>
+JWT_SECRET=<строка не короче 32 символов>
+```
+
+Замените текст в угловых скобках своими значениями. Если `backend/.env` уже существует, не перезаписывайте его: проверьте, что в нём заданы обе переменные `POSTGRES_PASSWORD` и `JWT_SECRET`.
+
+Запустите проект:
 
 ```sh
-(set -C; umask 077; printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > backend/.env)
 docker compose --env-file backend/.env up --build -d --wait
 ```
 
