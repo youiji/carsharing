@@ -1,0 +1,1025 @@
+openapi: 3.0.3
+info:
+  title: API сервиса каршеринга
+  version: 1.0.0
+  description: Для защищённых операций получите token через POST /auth/login и вставьте его в Authorize.
+servers:
+- url: /api
+security:
+- bearerAuth: []
+tags:
+- name: Состояние сервиса
+- name: Вход и профиль
+- name: Автомобили
+- name: Тарифы
+- name: Аренда
+- name: Обслуживание
+- name: Пользователи
+- name: Статистика
+paths:
+  /health:
+    get:
+      tags: [Состояние сервиса]
+      summary: Проверить сервер и подключение к базе
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        '503':
+          description: База данных недоступна.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+  /auth/register:
+    post:
+      tags: [Вход и профиль]
+      summary: Зарегистрировать клиента
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterRequest'}
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /auth/login:
+    post:
+      tags: [Вход и профиль]
+      summary: Войти и получить JWT
+      operationId: login
+      description: Лимит за 15 минут — 5 неудачных попыток для email или 20 для IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoginResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/InvalidCredentials'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /me:
+    get:
+      tags: [Вход и профиль]
+      summary: Получить свой профиль
+      operationId: getProfile
+      description: Доступно всем вошедшим пользователям.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /me/password:
+    put:
+      tags: [Вход и профиль]
+      summary: Сменить свой пароль
+      operationId: changePassword
+      description: Доступно всем вошедшим пользователям.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordRequest'}
+      responses:
+        '204':
+          description: Операция выполнена без тела ответа.
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /cars:
+    get:
+      tags: [Автомобили]
+      summary: Получить каталог автомобилей
+      operationId: listCars
+      description: Доступно всем вошедшим пользователям.
+      parameters:
+      - {$ref: '#/components/parameters/CarSearch'}
+      - {$ref: '#/components/parameters/CarStatus'}
+      - {$ref: '#/components/parameters/TariffID'}
+      - {$ref: '#/components/parameters/CarSort'}
+      - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CarList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      tags: [Автомобили]
+      summary: Добавить автомобиль
+      operationId: createCar
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CarRequest'}
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Car'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /cars/{id}:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    get:
+      tags: [Автомобили]
+      summary: Получить автомобиль
+      operationId: getCar
+      description: Доступно всем вошедшим пользователям. Клиент видит доступный автомобиль или автомобиль своей открытой аренды.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Car'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      tags: [Автомобили]
+      summary: Обновить данные автомобиля
+      operationId: updateCar
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CarRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Car'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Автомобили]
+      summary: Удалить автомобиль
+      operationId: deleteCar
+      description: Доступно менеджеру и администратору.
+      responses:
+        '204':
+          description: Операция выполнена без тела ответа.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /cars/{id}/status:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    patch:
+      tags: [Автомобили]
+      summary: Изменить статус автомобиля
+      operationId: changeCarStatus
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CarStatusRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Car'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /tariffs:
+    get:
+      tags: [Тарифы]
+      summary: Получить тарифы
+      operationId: listTariffs
+      description: Доступно всем вошедшим пользователям.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TariffList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      tags: [Тарифы]
+      summary: Создать тариф
+      operationId: createTariff
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TariffRequest'}
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tariff'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /tariffs/{id}:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    put:
+      tags: [Тарифы]
+      summary: Изменить тариф
+      operationId: updateTariff
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TariffRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tariff'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Тарифы]
+      summary: Удалить тариф
+      operationId: deleteTariff
+      description: Доступно менеджеру и администратору.
+      responses:
+        '204':
+          description: Операция выполнена без тела ответа.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals:
+    post:
+      tags: [Аренда]
+      summary: Забронировать автомобиль
+      operationId: bookRental
+      description: Доступно клиенту. Требуются водительское удостоверение, доступный автомобиль и отсутствие открытой аренды.
+        Бронь действует 20 минут.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookRequest'}
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rental'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+    get:
+      tags: [Аренда]
+      summary: Получить список аренд
+      operationId: listRentals
+      description: Доступно менеджеру и администратору.
+      parameters:
+      - {$ref: '#/components/parameters/RentalSearch'}
+      - {$ref: '#/components/parameters/RentalStatus'}
+      - {$ref: '#/components/parameters/UserID'}
+      - {$ref: '#/components/parameters/CarID'}
+      - {$ref: '#/components/parameters/RentalSort'}
+      - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RentalList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals/my:
+    get:
+      tags: [Аренда]
+      summary: Получить свои аренды
+      operationId: listMyRentals
+      description: Доступно клиенту.
+      parameters:
+      - {$ref: '#/components/parameters/RentalStatus'}
+      - {$ref: '#/components/parameters/RentalSort'}
+      - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RentalList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals/{id}:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    get:
+      tags: [Аренда]
+      summary: Получить аренду
+      operationId: getRental
+      description: Доступно всем вошедшим пользователям. Клиент может запросить только свою аренду.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rental'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals/{id}/start:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    post:
+      tags: [Аренда]
+      summary: Начать поездку
+      operationId: startRental
+      description: Доступно клиенту. Только владелец бронирования. При истечении срока сервер отменяет бронь и возвращает
+        409.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rental'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals/{id}/finish:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    post:
+      tags: [Аренда]
+      summary: Завершить поездку
+      operationId: finishRental
+      description: Доступно клиенту. Только владелец активной поездки. Координаты парковки необязательны и передаются парой.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FinishRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rental'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /rentals/{id}/cancel:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    post:
+      tags: [Аренда]
+      summary: Отменить бронирование
+      operationId: cancelRental
+      description: Доступно всем вошедшим пользователям. Клиент отменяет свою бронь, менеджер и администратор могут отменить
+        любую.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rental'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /maintenance:
+    get:
+      tags: [Обслуживание]
+      summary: Получить журнал обслуживания
+      operationId: listMaintenance
+      description: Доступно менеджеру и администратору.
+      parameters:
+      - {$ref: '#/components/parameters/MaintenanceSearch'}
+      - {$ref: '#/components/parameters/CarID'}
+      - {$ref: '#/components/parameters/MaintenanceSort'}
+      - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MaintenanceList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      tags: [Обслуживание]
+      summary: Добавить запись обслуживания
+      operationId: createMaintenance
+      description: Доступно менеджеру и администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaintenanceRequest'}
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Maintenance'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /maintenance/{id}:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    patch:
+      tags: [Обслуживание]
+      summary: Изменить запись обслуживания
+      operationId: updateMaintenance
+      description: Доступно менеджеру и администратору. Менеджер может изменить только свою запись.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaintenanceUpdate'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Maintenance'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Обслуживание]
+      summary: Удалить запись обслуживания
+      operationId: deleteMaintenance
+      description: Доступно менеджеру и администратору. Менеджер может удалить только свою запись.
+      responses:
+        '204':
+          description: Операция выполнена без тела ответа.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /users:
+    get:
+      tags: [Пользователи]
+      summary: Получить список пользователей
+      operationId: listUsers
+      description: Доступно администратору.
+      parameters:
+      - {$ref: '#/components/parameters/UserSearch'}
+      - {$ref: '#/components/parameters/UserRole'}
+      - {$ref: '#/components/parameters/UserSort'}
+      - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /users/{id}/role:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    patch:
+      tags: [Пользователи]
+      summary: Изменить роль пользователя
+      operationId: changeUserRole
+      description: Доступно администратору. Изменение собственной роли запрещено.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RoleRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /users/{id}:
+    parameters:
+    - {$ref: '#/components/parameters/ID'}
+    patch:
+      tags: [Пользователи]
+      summary: Обновить данные пользователя
+      operationId: updateUser
+      description: Доступно администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserRequest'}
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      tags: [Пользователи]
+      summary: Удалить пользователя
+      operationId: deleteUser
+      description: Доступно администратору. Удаление собственной учётной записи запрещено.
+      responses:
+        '204':
+          description: Операция выполнена без тела ответа.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /stats:
+    get:
+      tags: [Статистика]
+      summary: Получить сводную статистику
+      operationId: getStats
+      description: Доступно менеджеру и администратору.
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Stats'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/Internal'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, format: int64, minimum: 1}
+    Order:
+      name: order
+      in: query
+      description: Направление сортировки, по умолчанию asc.
+      schema: {type: string, enum: [asc, desc]}
+    CarSort:
+      name: sort
+      in: query
+      description: Поле сортировки, по умолчанию id.
+      schema: {type: string, enum: [id, brand_model, plate_number, fuel_level, price_per_min]}
+    RentalSort:
+      name: sort
+      in: query
+      description: Поле сортировки, по умолчанию id.
+      schema: {type: string, enum: [id, booked_at, total_cost, status]}
+    UserSort:
+      name: sort
+      in: query
+      description: Поле сортировки, по умолчанию id.
+      schema: {type: string, enum: [id, email, full_name, created_at]}
+    MaintenanceSort:
+      name: sort
+      in: query
+      description: Поле сортировки, по умолчанию id.
+      schema: {type: string, enum: [id, logged_at, cost]}
+    CarID:
+      name: car_id
+      in: query
+      description: Фильтр по идентификатору.
+      schema: {type: integer, format: int64, minimum: 1}
+    UserID:
+      name: user_id
+      in: query
+      description: Фильтр по идентификатору.
+      schema: {type: integer, format: int64, minimum: 1}
+    TariffID:
+      name: tariff_id
+      in: query
+      description: Фильтр по идентификатору.
+      schema: {type: integer, format: int64, minimum: 1}
+    CarStatus:
+      name: status
+      in: query
+      description: Для клиента каталог содержит только доступные автомобили.
+      schema: {type: string, enum: [available, booked, in_use, maintenance, decommissioned]}
+    RentalStatus:
+      name: status
+      in: query
+      description: Статус аренды.
+      schema: {type: string, enum: [booked, active, completed, cancelled]}
+    UserRole:
+      name: role
+      in: query
+      description: Роль пользователя.
+      schema: {type: string, enum: [client, manager, admin]}
+    CarSearch:
+      name: q
+      in: query
+      description: Модель или госномер.
+      schema: {type: string}
+    MaintenanceSearch:
+      name: q
+      in: query
+      description: Описание работы, модель или госномер.
+      schema: {type: string}
+    RentalSearch:
+      name: q
+      in: query
+      description: ФИО или госномер.
+      schema: {type: string}
+    UserSearch:
+      name: q
+      in: query
+      description: Email или ФИО.
+      schema: {type: string}
+  responses:
+    BadRequest:
+      description: Ошибка валидации запроса.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: Отсутствует или недействителен токен.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Недостаточно прав для этой операции.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: Объект не найден.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: Конфликт данных или состояния объекта.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Internal:
+      description: Внутренняя ошибка сервера.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    InvalidCredentials:
+      description: Неверный email или пароль.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RateLimited:
+      description: Превышен лимит попыток входа.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+      headers:
+        Retry-After:
+          description: До следующей попытки, в секундах.
+          schema: {type: integer, minimum: 1}
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, full_name, driver_license, password]
+      properties:
+        email: {type: string, format: email, maxLength: 100, example: client@example.com}
+        full_name: {type: string, minLength: 2, maxLength: 100, example: Иван Петров}
+        driver_license: {type: string, pattern: '^[0-9]{4} ?[0-9]{6}$', example: 7712 345678}
+        password: {type: string, format: password, writeOnly: true, minLength: 8, description: До 72 байт в UTF-8.}
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, minLength: 1, example: client@example.com}
+        password: {type: string, format: password, minLength: 1, writeOnly: true}
+    User:
+      type: object
+      required: [id, email, full_name, driver_license, role, created_at]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        email: {type: string, format: email, maxLength: 100, example: client@example.com}
+        full_name: {type: string, minLength: 2, maxLength: 100, example: Иван Петров}
+        driver_license: {type: string, pattern: '^[0-9]{4} ?[0-9]{6}$', example: 7712 345678, nullable: true}
+        role: {type: string, enum: [client, manager, admin]}
+        created_at: {type: string, format: date-time}
+    LoginResponse:
+      type: object
+      required: [token, token_type, expires_in, user]
+      properties:
+        token: {type: string}
+        token_type: {type: string, enum: [Bearer]}
+        expires_in: {type: integer, minimum: 0}
+        user: {$ref: '#/components/schemas/User'}
+    PasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, format: password, minLength: 1, writeOnly: true}
+        new_password: {type: string, format: password, writeOnly: true, minLength: 8, description: До 72 байт в UTF-8.}
+    UpdateUserRequest:
+      type: object
+      minProperties: 1
+      properties:
+        email: {type: string, format: email, maxLength: 100, example: client@example.com}
+        full_name: {type: string, minLength: 2, maxLength: 100, example: Иван Петров}
+        driver_license: {type: string, pattern: '^[0-9]{4} ?[0-9]{6}$', example: 7712 345678}
+    RoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string, enum: [client, manager, admin]}
+    TariffRequest:
+      type: object
+      required: [name, price_per_min, waiting_per_min]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 50, example: Эконом}
+        price_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+        waiting_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+    Tariff:
+      type: object
+      required: [id, name, price_per_min, waiting_per_min]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        name: {type: string, minLength: 1, maxLength: 50, example: Эконом}
+        price_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+        waiting_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+    CarRequest:
+      type: object
+      required: [tariff_id, brand_model, plate_number, fuel_level, latitude, longitude]
+      properties:
+        tariff_id: {type: integer, format: int64, minimum: 1}
+        brand_model: {type: string, minLength: 1, maxLength: 100, example: Kia Rio}
+        plate_number: {type: string, example: А101АА777, description: 'Пробелы удаляются, латинские буквы-двойники заменяются
+            кириллицей.'}
+        fuel_level: {type: integer, minimum: 0, maximum: 100}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+    Car:
+      type: object
+      required: [id, brand_model, plate_number, fuel_level, latitude, longitude, status, tariff]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        brand_model: {type: string, minLength: 1, maxLength: 100, example: Kia Rio}
+        plate_number: {type: string, example: А101АА777, description: 'Пробелы удаляются, латинские буквы-двойники заменяются
+            кириллицей.'}
+        fuel_level: {type: integer, minimum: 0, maximum: 100}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+        status: {type: string, enum: [available, booked, in_use, maintenance, decommissioned]}
+        tariff: {$ref: '#/components/schemas/Tariff'}
+    CarStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [available, maintenance, decommissioned]}
+    CarSummary:
+      type: object
+      required: [id, brand_model, plate_number]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        brand_model: {type: string, minLength: 1, maxLength: 100, example: Kia Rio}
+        plate_number: {type: string, example: А101АА777, description: 'Пробелы удаляются, латинские буквы-двойники заменяются
+            кириллицей.'}
+    PersonSummary:
+      type: object
+      required: [id, full_name]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        full_name: {type: string, minLength: 2, maxLength: 100, example: Иван Петров}
+    BookRequest:
+      type: object
+      required: [car_id]
+      properties:
+        car_id: {type: integer, format: int64, minimum: 1}
+    FinishRequest:
+      type: object
+      description: Можно передать обе координаты или оставить тело пустым.
+      oneOf:
+      - required: [latitude, longitude]
+      - not:
+          anyOf:
+          - required:
+            - latitude
+          - required:
+            - longitude
+      properties:
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+    Rental:
+      type: object
+      required: [id, user, car, tariff_id, booked_at, expires_at, started_at, ended_at, price_per_min, waiting_per_min, total_cost,
+        status]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        user: {$ref: '#/components/schemas/PersonSummary'}
+        car: {$ref: '#/components/schemas/CarSummary'}
+        tariff_id: {type: integer, format: int64, minimum: 1}
+        booked_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time, nullable: true}
+        started_at: {type: string, format: date-time, nullable: true}
+        ended_at: {type: string, format: date-time, nullable: true}
+        price_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+        waiting_per_min: {type: number, multipleOf: 0.01, minimum: 0, maximum: 999999.99}
+        total_cost: {type: number, multipleOf: 0.01, minimum: 0, nullable: true}
+        status: {type: string, enum: [booked, active, completed, cancelled]}
+    MaintenanceRequest:
+      type: object
+      required: [car_id, description, cost]
+      properties:
+        car_id: {type: integer, format: int64, minimum: 1}
+        description: {type: string, minLength: 1, maxLength: 255}
+        cost: {type: number, multipleOf: 0.01, minimum: 0, maximum: 99999999.99}
+    MaintenanceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        description: {type: string, minLength: 1, maxLength: 255}
+        cost: {type: number, multipleOf: 0.01, minimum: 0, maximum: 99999999.99}
+    Maintenance:
+      type: object
+      required: [id, car, manager, description, cost, logged_at]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        car: {$ref: '#/components/schemas/CarSummary'}
+        manager: {$ref: '#/components/schemas/PersonSummary'}
+        description: {type: string, minLength: 1, maxLength: 255}
+        cost: {type: number, multipleOf: 0.01, minimum: 0, maximum: 99999999.99}
+        logged_at: {type: string, format: date-time}
+    TariffRevenue:
+      type: object
+      required: [tariff, rentals_count, revenue]
+      properties:
+        tariff: {type: string}
+        rentals_count: {type: integer, minimum: 0}
+        revenue: {type: number, multipleOf: 0.01, minimum: 0}
+    Stats:
+      type: object
+      required: [users_total, users_by_role, cars_by_status, rentals_by_status, avg_wait_minutes, revenue_by_tariff]
+      properties:
+        users_total: {type: integer, minimum: 0}
+        users_by_role:
+          type: object
+          required: [client, manager, admin]
+          properties:
+            client: {type: integer, minimum: 0}
+            manager: {type: integer, minimum: 0}
+            admin: {type: integer, minimum: 0}
+        cars_by_status:
+          type: object
+          required: [available, booked, in_use, maintenance, decommissioned]
+          properties:
+            available: {type: integer, minimum: 0}
+            booked: {type: integer, minimum: 0}
+            in_use: {type: integer, minimum: 0}
+            maintenance: {type: integer, minimum: 0}
+            decommissioned: {type: integer, minimum: 0}
+        rentals_by_status:
+          type: object
+          required: [booked, active, completed, cancelled]
+          properties:
+            booked: {type: integer, minimum: 0}
+            active: {type: integer, minimum: 0}
+            completed: {type: integer, minimum: 0}
+            cancelled: {type: integer, minimum: 0}
+        avg_wait_minutes: {type: number, nullable: true}
+        revenue_by_tariff:
+          type: array
+          items: {$ref: '#/components/schemas/TariffRevenue'}
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: {type: string, enum: [ok, degraded]}
+        database: {type: string, enum: [ok, unavailable]}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            details:
+              type: object
+              additionalProperties: {type: string}
+    UserList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/User'}
+        total: {type: integer, minimum: 0}
+    TariffList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Tariff'}
+        total: {type: integer, minimum: 0}
+    CarList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Car'}
+        total: {type: integer, minimum: 0}
+    RentalList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Rental'}
+        total: {type: integer, minimum: 0}
+    MaintenanceList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Maintenance'}
+        total: {type: integer, minimum: 0}

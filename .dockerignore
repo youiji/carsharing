@@ -1,0 +1,14 @@
+**
+!backend/
+!backend/cmd/
+!backend/cmd/**
+!backend/internal/
+!backend/internal/**
+!backend/go.mod
+!backend/go.sum
+!frontend/
+!frontend/**
+**/.DS_Store
+**/.env*
+backend/server
+backend/e2e/

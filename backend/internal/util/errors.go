@@ -54,4 +54,5 @@ var (
 	ErrConflict            = newErr(http.StatusConflict, "conflict", "Конфликт данных")
 	ErrCannotChangeOwnRole = newErr(http.StatusForbidden, "cannot_change_own_role", "Нельзя изменить собственную роль")
 	ErrCannotDeleteSelf    = newErr(http.StatusForbidden, "cannot_delete_self", "Нельзя удалить собственную учётную запись")
+	ErrTooManyAttempts     = newErr(http.StatusTooManyRequests, "too_many_attempts", "Слишком много попыток входа. Попробуйте позже")
 )

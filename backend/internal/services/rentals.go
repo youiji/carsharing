@@ -167,15 +167,14 @@ func (s *RentalService) Finish(ctx context.Context, user models.User, rentalID i
 func (s *RentalService) Cancel(ctx context.Context, user models.User, rentalID int64) (dto.Rental, error) {
 	err := s.repo.InTx(ctx, func(tx *repository.RentalTx) error {
 		rental, err := lockOwned(ctx, tx, user, rentalID, isStaff(user))
-
-		if isExpired(rental) {
-			return expire(ctx, tx, rental)
-		}
 		if err != nil {
 			return err
 		}
 		if rental.Status != models.RentalBooked {
 			return transitionErr(rental.Status, "отменить можно только бронирование")
+		}
+		if isExpired(rental) {
+			return expire(ctx, tx, rental)
 		}
 		cancelledAt := now()
 		fee := util.Money(0)

@@ -1,19 +1,39 @@
-# 2026-11-18 12:33 · go version go1.25.1 darwin/arm64 · PostgreSQL 14.20 (Homebrew)
-$ go vet ./...
-go vet: OK
+Протокол тестирования сервиса каршеринга
 
-$ go test -race -cover ./...
-	carsharing/cmd/server		coverage: 0.0% of statements
-ok  	carsharing/e2e	29.751s	coverage: [no statements]
-	carsharing/internal/app		coverage: 0.0% of statements
-ok  	carsharing/internal/config	3.486s	coverage: 93.3% of statements
-ok  	carsharing/internal/dto	3.370s	coverage: 21.4% of statements
-ok  	carsharing/internal/handlers	4.638s	coverage: 16.8% of statements
-ok  	carsharing/internal/middleware	3.770s	coverage: 77.8% of statements
-?   	carsharing/internal/models	[no test files]
-ok  	carsharing/internal/ratelimit	2.217s	coverage: 91.2% of statements
-	carsharing/internal/repository		coverage: 0.0% of statements
-ok  	carsharing/internal/services	11.214s	coverage: 85.6% of statements
-ok  	carsharing/internal/util	7.719s	coverage: 59.8% of statements
-ok  	carsharing/internal/web	4.195s	coverage: 84.4% of statements
-exit: 0
+1. Автоматические проверки — 08.12.2026
+
+Среда: Go 1.26.11, linux/arm64, PostgreSQL 16.16 (Docker).
+Команды выполнены из каталога backend. Для E2E-тестов использована
+отдельная база carsharing_qa_test, заданная через E2E_DATABASE_URL.
+
+go vet ./...
+Результат: замечаний нет.
+
+go test -race -count=1 -coverpkg=./... -coverprofile=<путь к профилю> -json ./...
+Результат: прошли 24 теста верхнего уровня и 157 подтестов.
+Пропущено: 0. Завершилось с ошибкой: 0.
+Детектор гонок данных не выявил гонок при выполнении тестов.
+Покрытие операторов Go по всем пакетам модуля: 78,1%.
+
+2. Проверка ограничения входа в составе прогона — 08.12.2026
+
+Тест TestLoginLimits в internal/handlers/auth_test.go (подтесты email и ip).
+Проверен HTTP-обработчик входа с тестовым хранилищем пользователей.
+Запросы выполнялись последовательно.
+
+По email: пять неудачных попыток вернули 401, шестой запрос вернул 429.
+По IP: двадцать неудачных попыток с разными email вернули 401,
+двадцать первый запрос с того же IP вернул 429.
+В обоих случаях ответ 429 содержал код too_many_attempts и заголовок
+Retry-After. Заблокированный запрос не обращался к хранилищу пользователей.
+
+3. Ручная проверка бронирования в браузере — 04.12.2026
+
+Условие: один клиент открыл действующее бронирование в двух вкладках.
+Действия: в первой вкладке клиент отменил бронирование, затем во второй
+без перезагрузки страницы нажал «Начать поездку».
+Ожидаемый результат: сервер отклоняет начало поездки, интерфейс обновляет
+карточку и убирает недоступную кнопку.
+Фактический результат: появилось сообщение «Аренда отменена: начать поездку
+можно только по бронированию». Кнопка «Начать поездку» исчезла без ручной
+перезагрузки страницы. Сценарий пройден.

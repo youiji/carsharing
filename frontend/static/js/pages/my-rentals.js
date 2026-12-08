@@ -128,7 +128,8 @@ async function start(r, button) {
     await refresh();
   } catch (err) {
     toast(err.message, 'error', 8000);
-    if (err.code === 'booking_expired') await refresh(); // бронирование уже отменено сервером
+    if (err.code === 'booking_expired' || err.code ==="invalid_status_transition") 
+    await refresh(); // бронирование уже отменено сервером
     else busy(button, false);
   }
 }

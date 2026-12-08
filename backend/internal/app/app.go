@@ -4,11 +4,13 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"carsharing/internal/handlers"
+	"carsharing/internal/middleware"
 	"carsharing/internal/repository"
 	"carsharing/internal/services"
 	"carsharing/internal/util"
@@ -22,8 +24,9 @@ func NewHandler(pool *pgxpool.Pool, tokens *util.TokenManager, frontendDir strin
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/api/", newAPI(pool, tokens))
+	mux.Handle("GET /swagger/", http.StripPrefix("/swagger", http.FileServer(http.Dir(filepath.Join(frontendDir, "swagger")))))
 	mux.Handle("/", site)
-	return web.SecurityHeaders(mux), nil
+	return middleware.AccessLog(web.SecurityHeaders(mux)), nil
 }
 
 func newAPI(pool *pgxpool.Pool, tokens *util.TokenManager) http.Handler {

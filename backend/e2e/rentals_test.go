@@ -166,6 +166,27 @@ func TestRentalFlow(t *testing.T) {
 		}
 	})
 
+	t.Run("чужое бронирование клиенту не отменить", func(t *testing.T) {
+		r := e.requestAs(t, ivan, http.MethodPost, path(13, "cancel"), nil)
+		if r.status != http.StatusForbidden {
+			t.Errorf("статус %d, ожидался 403", r.status)
+		}
+	})
+
+	t.Run("отмена несуществующей аренды", func(t *testing.T) {
+		r := e.requestAs(t, manager, http.MethodPost, path(9999, "cancel"), nil)
+		if r.status != http.StatusNotFound {
+			t.Errorf("статус %d, ожидался 404", r.status)
+		}
+	})
+
+	t.Run("завершённую аренду не отменить", func(t *testing.T) {
+		r := e.requestAs(t, ivan, http.MethodPost, path(1, "cancel"), nil)
+		if r.status != http.StatusConflict || errorCode(r) != "invalid_status_transition" {
+			t.Errorf("получили %d %q", r.status, errorCode(r))
+		}
+	})
+
 	t.Run("клиент отменяет своё бронирование — платно", func(t *testing.T) {
 		r := e.requestAs(t, maria, http.MethodPost, path(13, "cancel"), nil)
 		cost, _ := r.body["total_cost"].(float64)

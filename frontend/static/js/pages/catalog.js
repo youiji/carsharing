@@ -148,7 +148,7 @@ async function book(car) {
   }
 }
 
-// ---------- Карта ----------
+// Карта 
 
 function drawMarkers(cars) {
   markers.clearLayers();
@@ -193,7 +193,7 @@ function highlightRow(id) {
   document.querySelector(`#cars-table tr[data-id="${id}"]`)?.classList.add('is-selected');
 }
 
-// ---------- Параметры в адресной строке (обновление страницы сохраняет фильтры) ----------
+// Параметры в адресной строке (обновление страницы сохраняет фильтры) 
 
 function readUrl(form) {
   const p = new URLSearchParams(location.search);
