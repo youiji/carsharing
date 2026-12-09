@@ -164,10 +164,19 @@ async function remove(car) {
   const done = await confirmAction({
     title: 'Удаление автомобиля',
     text: [`Удалить ${car.brand_model} (${car.plate_number})?`,
-      'Автомобиль с историей аренд или обслуживания удалить нельзя: его можно перевести в статус «Списан».'],
+      'Удалить можно только автомобиль без аренд и записей обслуживания. Это правило действует для всех статусов.'],
     confirmText: 'Удалить',
     danger: true,
-    action: () => api.del(`/cars/${car.id}`),
+    action: async () => {
+      try {
+        await api.del(`/cars/${car.id}`);
+      } catch (err) {
+        if (err.code === 'has_related_records') {
+          throw new Error('Автомобиль сохранён в автопарке, поскольку с ним связаны аренды или записи обслуживания. Списание сохраняет эту историю.');
+        }
+        throw err;
+      }
+    },
     success: 'Автомобиль удалён',
   });
   if (done) load();
