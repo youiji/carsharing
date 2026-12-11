@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,7 +27,7 @@ func NewHandler(pool *pgxpool.Pool, tokens *util.TokenManager, frontendDir strin
 	mux.Handle("/api/", newAPI(pool, tokens))
 	mux.Handle("GET /swagger/", http.StripPrefix("/swagger", http.FileServer(http.Dir(filepath.Join(frontendDir, "swagger")))))
 	mux.Handle("/", site)
-	return middleware.AccessLog(web.SecurityHeaders(mux)), nil
+	return middleware.AccessLog(middleware.Recover(web.SecurityHeaders(mux))), nil
 }
 
 func newAPI(pool *pgxpool.Pool, tokens *util.TokenManager) http.Handler {
@@ -50,12 +51,23 @@ func RunBookingExpiry(ctx context.Context, pool *pgxpool.Pool, every time.Durati
 	svc := services.NewRentalService(repository.NewRentalRepository(pool))
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
-	for {
+
+	check := func() {
+		defer func() {
+			if v := recover(); v != nil {
+				log.Printf("паника при проверке броней: %v\n%s", v, debug.Stack())
+			}
+		}()
+
 		if n, err := svc.ExpireBookings(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("booking expiry: %v", err)
 		} else if n > 0 {
 			log.Printf("booking expiry: отменено просроченных бронирований: %d", n)
 		}
+	}
+
+	for {
+		check()
 		select {
 		case <-ctx.Done():
 			return
